@@ -12,11 +12,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import com.haykal.pomodorpg.ui.theme.PomodoRPGTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,16 +40,19 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun TimerScreen(modifier: Modifier = Modifier) { //modifier: position and size from the caller
+    var timeLeft by remember {mutableStateOf(1500)}
+    val minutes = timeLeft/60
+    val second = timeLeft%60
     Column(
         modifier = modifier.fillMaxSize(),          // use the whole screen
         verticalArrangement = Arrangement.Center,   // center vertically
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "25:00",
+            text = "%02d:%02d".format(minutes, second),
             fontSize = 45.sp
         )
-        Button(onClick = { }) {
+        Button(onClick = {timeLeft = timeLeft-1}) {
             Text("MULAI")
         }
     }
