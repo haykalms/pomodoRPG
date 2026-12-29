@@ -12,17 +12,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haykal.pomodorpg.ui.theme.PomodoRPGTheme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,14 +42,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+class TimerViewModel : ViewModel() {
+    private val _timeLeft = MutableStateFlow(1500)
+    val timeLeft = _timeLeft.asStateFlow()
+
+    private val _isRunning = MutableStateFlow(false)
+    val isRunning = _isRunning.asStateFlow()
+
+    fun toggle() { _isRunning.value = !_isRunning.value }
+    fun tick() { _timeLeft.value = _timeLeft.value - 1 }
+    fun reset () {
+        _isRunning.value = false //stop the timer
+        _timeLeft.value = 1500 //back to 25:00
+    }
+}
+
 @Composable
-fun TimerScreen(modifier: Modifier = Modifier) { //modifier: position and size from the caller
-    var timeLeft by remember { mutableStateOf(1500) }
-    var isRunning by remember { mutableStateOf(false) }
+fun TimerScreen(modifier: Modifier = Modifier, viewModel: TimerViewModel = viewModel()) { //modifier: position and size from the caller
+    val timeLeft by viewModel.timeLeft.collectAsStateWithLifecycle()
+    val isRunning by viewModel.isRunning.collectAsStateWithLifecycle()
     LaunchedEffect(isRunning) {
         while (isRunning && timeLeft > 0) {
             delay(1000)
-            timeLeft = timeLeft - 1
+            viewModel.tick()
         }
     }
     val minutes = timeLeft / 60
@@ -61,13 +78,10 @@ fun TimerScreen(modifier: Modifier = Modifier) { //modifier: position and size f
             text = "%02d:%02d".format(minutes, second),
             fontSize = 45.sp
         )
-        Button(onClick = { isRunning = !isRunning }) {
+        Button(onClick = { viewModel.toggle() }) {
             Text(if (isRunning) "PAUSE" else "MULAI")
         }
-        Button(onClick = {
-            isRunning = false
-            timeLeft = 1500
-        }) {
+        Button(onClick = { viewModel.reset() }) {
             Text("RESET")
         }
     }
