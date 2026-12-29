@@ -42,16 +42,16 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun TimerScreen(modifier: Modifier = Modifier) { //modifier: position and size from the caller
-    var timeLeft by remember {mutableStateOf(1500)}
-    var isRunning by remember { mutableStateOf(false)}
+    var timeLeft by remember { mutableStateOf(1500) }
+    var isRunning by remember { mutableStateOf(false) }
     LaunchedEffect(isRunning) {
         while (isRunning && timeLeft > 0) {
             delay(1000)
             timeLeft = timeLeft - 1
         }
     }
-    val minutes = timeLeft/60
-    val second = timeLeft%60
+    val minutes = timeLeft / 60
+    val second = timeLeft % 60
     Column(
         modifier = modifier.fillMaxSize(),          // use the whole screen
         verticalArrangement = Arrangement.Center,   // center vertically
@@ -63,6 +63,12 @@ fun TimerScreen(modifier: Modifier = Modifier) { //modifier: position and size f
         )
         Button(onClick = { isRunning = !isRunning }) {
             Text(if (isRunning) "PAUSE" else "MULAI")
+        }
+        Button(onClick = {
+            isRunning = false
+            timeLeft = 1500
+        }) {
+            Text("RESET")
         }
     }
 }
