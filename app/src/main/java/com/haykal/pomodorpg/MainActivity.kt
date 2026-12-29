@@ -21,6 +21,8 @@ import com.haykal.pomodorpg.ui.theme.PomodoRPGTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,6 +43,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun TimerScreen(modifier: Modifier = Modifier) { //modifier: position and size from the caller
     var timeLeft by remember {mutableStateOf(1500)}
+    var isRunning by remember { mutableStateOf(false)}
+    LaunchedEffect(isRunning) {
+        while (isRunning && timeLeft > 0) {
+            delay(1000)
+            timeLeft = timeLeft - 1
+        }
+    }
     val minutes = timeLeft/60
     val second = timeLeft%60
     Column(
@@ -52,8 +61,8 @@ fun TimerScreen(modifier: Modifier = Modifier) { //modifier: position and size f
             text = "%02d:%02d".format(minutes, second),
             fontSize = 45.sp
         )
-        Button(onClick = {timeLeft = timeLeft-1}) {
-            Text("MULAI")
+        Button(onClick = { isRunning = !isRunning }) {
+            Text(if (isRunning) "PAUSE" else "MULAI")
         }
     }
 }
