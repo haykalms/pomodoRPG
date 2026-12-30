@@ -42,18 +42,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-class TimerViewModel : ViewModel() {
-    private val _timeLeft = MutableStateFlow(1500)
-    val timeLeft = _timeLeft.asStateFlow()
+enum class Phase(val seconds: Int) {
+    FOCUS(25*60),
+    BREAK(5*60)
+}
 
+class TimerViewModel : ViewModel() {
+    private val _phase = MutableStateFlow(Phase.FOCUS)
+    val phase = _phase.asStateFlow()
+    private val _timeLeft = MutableStateFlow(Phase.FOCUS.seconds)
+    val timeLeft = _timeLeft.asStateFlow()
+    fun tick() {
+        _timeLeft.value = _timeLeft.value - 1
+        if (_timeLeft.value == 0) nextPhase()   // time is up
+    }
+    private fun nextPhase() {
+        _isRunning.value = false
+        _phase.value = if (_phase.value == Phase.FOCUS) Phase.BREAK else Phase.FOCUS
+        _timeLeft.value = _phase.value.seconds
+    }
     private val _isRunning = MutableStateFlow(false)
     val isRunning = _isRunning.asStateFlow()
-
     fun toggle() { _isRunning.value = !_isRunning.value }
-    fun tick() { _timeLeft.value = _timeLeft.value - 1 }
     fun reset () {
-        _isRunning.value = false //stop the timer
-        _timeLeft.value = 1500 //back to 25:00
+        _isRunning.value = false
+        _timeLeft.value = _phase.value.seconds
     }
 }
 
@@ -61,6 +74,7 @@ class TimerViewModel : ViewModel() {
 fun TimerScreen(modifier: Modifier = Modifier, viewModel: TimerViewModel = viewModel()) { //modifier: position and size from the caller
     val timeLeft by viewModel.timeLeft.collectAsStateWithLifecycle()
     val isRunning by viewModel.isRunning.collectAsStateWithLifecycle()
+    val phase by viewModel.phase.collectAsStateWithLifecycle()
     LaunchedEffect(isRunning) {
         while (isRunning && timeLeft > 0) {
             delay(1000)
@@ -74,6 +88,7 @@ fun TimerScreen(modifier: Modifier = Modifier, viewModel: TimerViewModel = viewM
         verticalArrangement = Arrangement.Center,   // center vertically
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Text(text = phase.name)
         Text(
             text = "%02d:%02d".format(minutes, second),
             fontSize = 45.sp
