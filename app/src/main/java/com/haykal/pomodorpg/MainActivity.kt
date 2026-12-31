@@ -1,6 +1,7 @@
 package com.haykal.pomodorpg
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,7 +13,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,11 +20,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.haykal.pomodorpg.ui.theme.PomodoRPGTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,29 +46,45 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class Phase(val seconds: Int) {
-    FOCUS(25*60),
-    BREAK(5*60)
+    FOCUS(10),
+    BREAK(5)
 }
 
 class TimerViewModel : ViewModel() {
     private val _phase = MutableStateFlow(Phase.FOCUS)
     val phase = _phase.asStateFlow()
     private val _timeLeft = MutableStateFlow(Phase.FOCUS.seconds)
+    private val _isRunning = MutableStateFlow(false)
+    val isRunning = _isRunning.asStateFlow()
     val timeLeft = _timeLeft.asStateFlow()
-    fun tick() {
-        _timeLeft.value = _timeLeft.value - 1
-        if (_timeLeft.value == 0) nextPhase()   // time is up
-    }
+    private var endTime = 0L           // when the phase must finish (ms)
+    private var timerJob: Job? = null  // the running loop, so we can stop it
     private fun nextPhase() {
         _isRunning.value = false
         _phase.value = if (_phase.value == Phase.FOCUS) Phase.BREAK else Phase.FOCUS
         _timeLeft.value = _phase.value.seconds
     }
-    private val _isRunning = MutableStateFlow(false)
-    val isRunning = _isRunning.asStateFlow()
-    fun toggle() { _isRunning.value = !_isRunning.value }
-    fun reset () {
+    fun toggle() {
+        if (_isRunning.value) pause() else start()
+    }
+    private fun start() {
+        _isRunning.value = true
+        endTime = SystemClock.elapsedRealtime() + _timeLeft.value * 1000L
+        timerJob = viewModelScope.launch {
+            while (SystemClock.elapsedRealtime() < endTime) {
+                val millisLeft = endTime - SystemClock.elapsedRealtime()
+                _timeLeft.value = ((millisLeft + 999) / 1000).toInt()  // round up
+                delay(200)             // only refreshes the screen, not the clock
+            }
+            nextPhase()
+        }
+    }
+    private fun pause() {
+        timerJob?.cancel()
         _isRunning.value = false
+    }
+    fun reset () {
+        pause()
         _timeLeft.value = _phase.value.seconds
     }
 }
@@ -75,12 +94,6 @@ fun TimerScreen(modifier: Modifier = Modifier, viewModel: TimerViewModel = viewM
     val timeLeft by viewModel.timeLeft.collectAsStateWithLifecycle()
     val isRunning by viewModel.isRunning.collectAsStateWithLifecycle()
     val phase by viewModel.phase.collectAsStateWithLifecycle()
-    LaunchedEffect(isRunning) {
-        while (isRunning && timeLeft > 0) {
-            delay(1000)
-            viewModel.tick()
-        }
-    }
     val minutes = timeLeft / 60
     val second = timeLeft % 60
     Column(
